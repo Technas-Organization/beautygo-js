@@ -34,7 +34,8 @@ C'est la pro qui relie ton site, dans l'app BeautyGo Pro : **Profil, Mon site, S
 par un développeur**. Elle tape l'adresse du site et te donne la clé affichée
 (`bgo_pk_…`).
 
-- Il faut au moins la formule Essentiel. Rien à payer pour toi.
+- Toutes les formules de la pro, la gratuite comprise. Rien à payer pour toi. Ce qui se paie, ce sont
+  les réservations : avec la formule gratuite, 3 réservations en ligne par mois, puis Essentiel.
 - Une pro a un seul site relié. En relier un autre remplace le premier.
 - La clé est publique. Elle ne lit que cette pro. Dans un navigateur, elle ne répond que
   depuis le domaine relié (avec ou sans `www`) et depuis `localhost` pour développer.

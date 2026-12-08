@@ -34,7 +34,8 @@ The pro links your site in the BeautyGo Pro app: **Profile, My website, Site bui
 developer**. They type the site's address and give you the key shown
 (`bgo_pk_…`).
 
-- The Essentiel plan or higher is required. You pay nothing.
+- Any plan works, the free one included. You pay nothing. What is paid for is bookings: on the
+  free plan, 3 online bookings a month, then Essentiel.
 - A pro has only one linked site. Linking another one replaces the first.
 - The key is public. It only reads this pro. In a browser, it only answers from the linked
   domain (with or without `www`) and from `localhost` for development.
