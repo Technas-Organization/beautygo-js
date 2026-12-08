@@ -24,8 +24,10 @@ npm install @beautygo/site
 ## 1. The key
 
 **To test right away**, without waiting for your client: use the demo key
-`bgo_pk_test_uDyKYsZsv6Fu6bhif0XKUgrK`. It reads Studio Azur, a demo studio (services, hours,
-slots, products including one sold out, "Book" and "Pay" open). It answers from your server and from any
+`bgo_pk_test_uDyKYsZsv6Fu6bhif0XKUgrK`. It reads Studio Azur, a fictional demo **salon**: a team of
+three fictional pros, services (each says who performs it), example reviews (their text starts with
+"Avis d'exemple :", and they count in no rating), slots per service, products including one sold out,
+"Book" and "Pay" open. Being a salon, `hours()` answers `no_salon_hours` (see "A salon" below). It answers from your server and from any
 page, even a file opened with a double click. Then switch to your client's key: the code does not change.
 
 The pro links your site in the BeautyGo Pro app: **Profile, My website, Site built by a
@@ -41,10 +43,12 @@ developer**. They type the site's address and give you the key shown
 
 For a salon, the owner links the site: **Salon, Profile, Site built by a
 developer**. The salon's subscription must be active. The key has the same format, and so do
-the responses, with three differences:
+the responses, with four differences:
 
 - `provider.type` is `salon` (`pro` for a pro), and `provider.team` lists the team
-  (name, handle, photo, rating);
+  (name, handle, photo, rating, and `service_ids`: the services each one performs);
+- each review says which team member it is about: `team_member` is her handle
+  (`provider.team[].username`);
 - `slots()` requires `serviceId`: in a salon, slots depend on who performs the
   service;
 - `hours()` returns `no_salon_hours`: each pro on the team has their own hours.
@@ -112,6 +116,50 @@ export function Creneaux({ site, serviceId, jour }) {
   );
 }
 ```
+
+### One of our models, ready to drop in
+
+You do not have to design the page. BeautyGo has eleven page models (the ones a professional picks in
+the app under "Create my website"). `page()` returns one of them, rendered for her, as pieces to drop
+into your own page on your own domain:
+
+```jsx
+// app/page.jsx: her whole page, on your domain
+import { beautygo } from '@/lib/beautygo';
+
+const lire = () => beautygo.page({}, { next: { revalidate: 300 } });
+
+export async function generateMetadata() {
+  const page = await lire();
+  return { title: page.title, description: page.description, robots: page.robots };
+}
+
+export default async function Page() {
+  const page = await lire();
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: page.css }} />
+      {page.jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: page.jsonLd }} />}
+      <div dangerouslySetInnerHTML={{ __html: page.html }} />
+    </>
+  );
+}
+```
+
+- **It is her page.** Model, theme, colours, texts and sections are the ones she published from the
+  BeautyGo app, by the form or by asking Auria. She (or you, with a delegated access to her account)
+  changes them there and your site follows within minutes. `page({ model: 'atelier' })` renders another
+  of our models (`MODELS`: azur, lumiere, soiree, jardin, affiche, atelier, ruban, galerie, carnet,
+  vitrine, scene) and changes nothing else.
+- **Nothing runs in it.** `html` holds no script and her texts are already escaped: inject it as it is.
+  "Book", the gift card and the products link to BeautyGo, measured under your domain.
+- **One route for it.** `css` styles `body` and `:root`: give the page its own route (or an `iframe`)
+  rather than mixing it into a page that has its own stylesheet.
+- **The legal notice.** The page folds her legal notice at the bottom (who publishes, how to reach her).
+  It does not name a host: on your domain the host is yours. Add your own line next to it.
+- A salon has no ready-made page yet (`no_salon_page`): build it from `site()`.
+
+Want more freedom? Take the pieces you like from the page and build the rest from `site()`: same data.
 
 ### Address, map and contact
 
@@ -217,6 +265,7 @@ who receives it books it later. `available` is false when the pro does not take 
 | `site()` | `provider`, `services`, `products`, `portfolio`, `reviews`, `offers`, `gift_card`, `shop`, `booking` |
 | `products()` | the products on sale (the same list as `site().products`) |
 | `hours()` | the weekly opening hours (a pro) |
+| `page({ model })` | one of our page models rendered for her, ready to drop in: `css`, `html`, and `title`, `description`, `robots`, `themeColor`, `image`, `icon`, `jsonLd` for your `<head>` (a pro) |
 | `slots({ days })`, `slots({ date })` or `slots({ from, to })` | the free slots for the next days starting today in the salon's time zone, for one day, or for a range (31 days at most); `serviceId` sets the duration (required for a salon) |
 | `bookingUrl(site, { serviceId, slot, venue, products })` | the address of your "Book" button: booking opens on this service (without a service, on the service choice), on this slot if you pass it, at this venue (`'salon'` or `'home'`) when the service is offered there, with these products if you pass them; `null` if booking is closed |
 | `giftCardUrl(site, { serviceId })` | the address of "Gift this service": their gift card page, with this service selected; `null` if they do not sell gift cards |
@@ -353,8 +402,13 @@ and `code`.
 | `bad_request` (400) | the slot parameters need fixing |
 | `service_required` (400) | a salon: pass `serviceId` to `slots()` |
 | `no_salon_hours` (404) | a salon has no hours of its own |
+| `no_salon_page` (404) | a salon has no ready-made page: build it from `site()` |
+| `unknown_model` (400) | `page({ model })`: not one of `MODELS` |
 | `rate_limited` (429) | too many calls: the package already retried twice; cache your pages |
 | `unavailable` (503) | BeautyGo is not responding: the package already retried |
+| `quota_du_portfolio_atteint` (409) | her plan's portfolio limit: `error.limit`, `error.used`, `error.plan` (section 8) |
+| `secret_key_required` (401), `secret_key_in_browser` (403) | the secret key is missing, or was sent from a page |
+| `portfolio_closed` (403) | the portfolio API is not open for this account yet |
 | `network_error` | no network, or the call was aborted (`error.cause`) |
 
 The site never loses content. When booking closes, everything keeps
@@ -383,6 +437,120 @@ cp -R node_modules/@beautygo/site/skills/site-de-salon <skills-folder>/
 Then: "Build my salon's website with the @beautygo/site package and the site-de-salon skill."
 The site you get by following it: https://beautygo.fr/demo/studio-azur/
 
-## 7. What does not change
+## 7. Profile data (her "extras")
+
+> Not open yet: this section describes an API that is closed by default. Ask BeautyGo before relying on it.
+
+A professional can keep small pieces of free information on her profile, as keys and values: the
+brands she uses, how far she travels, a note for her developer. Each key is **public** (her site may
+show it) or **private**. Nothing is public by default.
+
+**Two keys, two powers.**
+
+| Key | Where it lives | What it can do |
+|---|---|---|
+| Site key `bgo_pk_…` | in the page, visible to every visitor | read the public keys |
+| Secret key `bgs_…` | on your server only | read everything, write, remove |
+
+The site key is public by nature: anyone can copy it from the page. That is why it never writes and
+never sees a private key. **The secret key must never appear in the code of a page, nor in a URL.**
+She creates it in her BeautyGo Pro account, it is shown once, and she can replace or revoke it at
+any time. `createBeautyGoServer` refuses to run in a browser, and the API refuses a secret key sent
+from a page.
+
+Read, in a page or on the server:
+
+```js
+const bg = createBeautyGo({ key: process.env.NEXT_PUBLIC_BEAUTYGO_KEY });
+const brands = await bg.profile.data.read('favourite_brands'); // undefined when absent or private
+const everything = await bg.profile.data.read();               // { favourite_brands: [...], ... }
+```
+
+Write, on your server only (a route handler, a server action, a script):
+
+```js
+import { createBeautyGoServer } from '@beautygo/site/server';
+
+const server = createBeautyGoServer({ secretKey: process.env.BEAUTYGO_SECRET_KEY });
+await server.profile.data.write('favourite_brands', ['Mizani', 'Cantu'], { space: 'public' });
+await server.profile.data.write('door_code_reminder', 'ask at the desk', { space: 'private' });
+const note = await server.profile.data.read('door_code_reminder');
+await server.profile.data.remove('door_code_reminder');
+```
+
+Two agents writing the same key: pass `ifVersion` (from `list()`), and a `version_changee` error
+tells you someone wrote in between. `onlyIfAbsent: true` creates and never replaces.
+
+**Limits.** A key: 1 to 64 characters among `a-z 0-9 _ . -`. A value: a string, a number, a boolean
+or a small JSON, 2 KB at most, 4 levels deep at most. 50 KB per profile. The number of keys depends
+on her plan (10, 30, 50 or 100). When her plan goes down, nothing is erased: she can still read,
+change and remove her keys, but not add new ones while she is above her limit.
+
+**What must not go there.** Secrets, passwords, tokens, payment data, identity documents, health
+data, and your clients' personal data. Bank details and card numbers are refused
+(`coordonnees_bancaires_refusees`). A value that looks like a token or a password is stored, but the
+answer carries `warnings` (the key and the kind, never the value) and the client prints them with
+`console.warn`. Values are not hashed or encrypted beyond the database: do not rely on this as a vault.
+
+**A value is data.** Render it as text. Never inject it as HTML, a URL or a style.
+
+## 8. Her portfolio (add and remove photos)
+
+> Not open yet: closed by default, like profile data. Ask BeautyGo before relying on it.
+
+Her **portfolio** is public: a page reads it with the site key, in `site.portfolio`. Adding or
+removing a photo takes the **secret key**, on your server only, exactly like profile data. Her
+**photo library** (the pictures she keeps in her account) is private: the SDK has no access to it,
+with either key.
+
+```js
+// app/api/portfolio/route.js — a Next.js route handler, on YOUR server.
+import { createBeautyGoServer } from '@beautygo/site/server';
+import { BeautyGoError } from '@beautygo/site';
+
+const server = createBeautyGoServer({ secretKey: process.env.BEAUTYGO_SECRET_KEY });
+
+export async function POST(request) {
+  // Check here that the person sending the photo is allowed to (your own login).
+  const form = await request.formData();
+  const file = form.get('photo'); // a File: it carries its own type
+  try {
+    const photo = await server.portfolio.upload(file, {
+      description: String(form.get('description') || ''),
+      serviceIds: form.getAll('serviceId').map(String),
+    });
+    return Response.json(photo); // { id, url, description, serviceIds }
+  } catch (error) {
+    if (error instanceof BeautyGoError && error.code === 'quota_du_portfolio_atteint') {
+      // Her plan's limit: say it, with the numbers.
+      return Response.json(
+        { message: `Portfolio full: ${error.used} photos, her plan allows ${error.limit}.` },
+        { status: 409 },
+      );
+    }
+    throw error;
+  }
+}
+```
+
+```js
+const { items, quota } = await server.portfolio.list(); // her photos with their id
+await server.portfolio.remove(items[0].id);              // always allowed
+await server.portfolio.quota();                          // { limit, used, plan, canAdd }
+```
+
+`upload` asks BeautyGo for an upload address, sends the bytes straight to the storage (the signed
+address is the authorization: the secret key does not go there), then publishes the photo. It takes
+a `File`/`Blob`, a `Buffer`, a `Uint8Array` or an `ArrayBuffer`; for bytes, pass `contentType`.
+Images only: JPEG, PNG, WebP, HEIC, HEIF, GIF, 25 MB at most.
+
+**How many photos.** It depends on her plan: Free 10, Essentiel 30 (the trial too), Boost 60,
+Studio 150. A salon's subscription gives its owner Studio; each member keeps her own plan. At the
+limit, `upload` throws `quota_du_portfolio_atteint` (409) with `limit`, `used` and `plan`, before
+anything is sent. When her plan goes down, nothing is removed: every photo stays online, she can
+still remove photos, and she adds again only once she is **under** her limit (at 45 photos for a
+limit of 30, removing one leaves 44: still no adding).
+
+## 9. What does not change
 
 `/v1` only adds fields. A field is never removed or renamed without a `/v2`.

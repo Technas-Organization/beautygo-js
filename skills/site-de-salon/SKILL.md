@@ -50,6 +50,17 @@ const [site, hours] = await Promise.all([bg.site(), bg.hours().catch(() => null)
   (`resolveLocale`, `slots({ days })` et `priceOf` n'existent pas avant la 0.3.0, et la page ne se charge pas).
 - Le paquet réessaie seul une API occupée. Ne code pas de boucle de réessai.
 
+## 2 bis. Le raccourci : un de nos modèles, prêt à poser
+
+Si la personne veut un site en ligne aujourd'hui plutôt qu'un dessin sur mesure, ne redessine rien :
+`await bg.page()` (0.5.0) rend la page de la pro dans un des onze modèles de BeautyGo, celle qu'elle
+règle dans son app (« Créer mon site web », ou en le demandant à Auria). Pose `page.css` dans un
+`<style>`, `page.html` dans la page (aucun script dedans, textes déjà échappés), et `page.title`,
+`page.description`, `page.robots`, `page.jsonLd` dans le `<head>`. `bg.page({ model: 'atelier' })`
+essaie un autre modèle (`MODELS`). Donne-lui sa propre route : sa feuille habille `body`. Ajoute la
+ligne « Hébergement » de ton hébergeur à côté de ses mentions légales. Un salon n'a pas de page toute
+faite (`no_salon_page`) : passe à la section 3. Le reste de ce skill vaut pour le sur-mesure.
+
 ## 3. Les sections, dans l'ordre, et ce qui les nourrit
 
 | Section | Ce qu'on lit | Si c'est vide |

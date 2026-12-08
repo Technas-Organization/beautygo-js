@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  BeautyGoError, LOCALES, createBeautyGo, durationOf, formatDuration, formatPrice, nextSlot, offersOf, openingStatus,
+  BeautyGoError, LOCALES, MODELS, createBeautyGo, durationOf, formatDuration, formatPrice, nextSlot, offersOf, openingStatus,
   photosOf, priceOf, productsOf, resolveLocale, venueDay, venues,
 } from '../src/index.js';
 
@@ -424,4 +424,40 @@ test('the offers address clients formally unless the site asks for informal', as
   await createBeautyGo({ key: KEY, fetch: informal.fetch, baseUrl: 'https://api.example', register: 'informal' }).site();
   assert.equal(informal.calls[0].url, 'https://api.example/v1/site?register=informal');
   assert.throws(() => createBeautyGo({ key: KEY, register: 'tu' }), TypeError);
+});
+
+test('page: one of our models, ready to drop in', async () => {
+  const body = {
+    api_version: 'v1', model: 'atelier', models: ['azur', 'atelier'], lang: 'fr',
+    title: 'Mimi &amp; Co · Antibes', description: 'Tresses &lt;3 &#x27;soins&#x27;', robots: 'index, follow',
+    theme_color: '#F6F6F1', image: 'https://media.example/a.jpg?x=1&amp;y=2', icon: null, json_ld: '{"@type":"HealthAndBeautyBusiness"}',
+    css: 'body{margin:0}', html: '<header class="tete"></header><main id="contenu"></main>',
+  };
+  const { fetch, calls } = fake(200, body);
+  const bg = createBeautyGo({ key: KEY, fetch, baseUrl: 'https://api.example' });
+  const page = await bg.page({ model: 'atelier' });
+  assert.equal(calls[0].url, 'https://api.example/v1/site/page?model=atelier');
+  assert.equal(calls[0].init.headers['X-BeautyGo-Key'], KEY);
+  // Plain text for the <head>; the page itself is left untouched.
+  assert.equal(page.title, 'Mimi & Co · Antibes');
+  assert.equal(page.description, "Tresses <3 'soins'");
+  assert.equal(page.image, 'https://media.example/a.jpg?x=1&y=2');
+  assert.equal(page.icon, null);
+  assert.equal(page.themeColor, '#F6F6F1');
+  assert.equal(page.jsonLd, body.json_ld);
+  assert.equal(page.css, body.css);
+  assert.equal(page.html, body.html);
+  assert.deepEqual(page.models, ['azur', 'atelier']);
+  // Without a model: the one she published.
+  await bg.page();
+  assert.equal(calls[1].url, 'https://api.example/v1/site/page');
+  assert.throws(() => bg.page({ model: 3 }), TypeError);
+  assert.ok(MODELS.includes('atelier') && Object.isFrozen(MODELS));
+});
+
+test('page: a salon and an unknown model have their codes', async () => {
+  for (const [status, code] of [[404, 'no_salon_page'], [400, 'unknown_model']]) {
+    const { fetch } = fake(status, { code, message: 'no' });
+    await assert.rejects(createBeautyGo({ key: KEY, fetch, retries: 0 }).page(), (error) => error.code === code);
+  }
 });

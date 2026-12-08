@@ -45,6 +45,8 @@ export interface TeamMember {
   username: string | null;
   photo_url: string | null;
   rating: { average: number | null; count: number | null };
+  /** The salon services she does: ids from `site.services[].id`. */
+  service_ids: string[];
 }
 
 export interface Provider {
@@ -158,6 +160,10 @@ export interface Review {
   service_name: string | null;
   response: string | null;
   created_at: string | null;
+  /** True for a sample review of the demo salon: its text starts with "Example review:" in its language. Never counted in any rating. */
+  exemple?: boolean | null;
+  /** Salon only: the team member the review is about (`provider.team[].username`); `null` for a pro. */
+  team_member?: string | null;
 }
 
 /** An offer of hers (or of the salon), as her clients read it in BeautyGo. */
@@ -316,6 +322,37 @@ export interface CartOptions {
   storageKey?: string;
 }
 
+/** One of BeautyGo's page models. */
+export type Model =
+  | 'azur' | 'lumiere' | 'soiree' | 'jardin' | 'affiche' | 'atelier' | 'ruban' | 'galerie' | 'carnet' | 'vitrine' | 'scene';
+
+export declare const MODELS: readonly Model[];
+
+/** What `page()` returns: put `css` in a `<style>`, `html` in your page, the rest in your `<head>`. */
+export interface ReadyPage {
+  /** The model that was rendered. */
+  model: Model;
+  /** Every model you can ask for. */
+  models: Model[];
+  /** The language of the page (one of `LOCALES`). */
+  lang: Locale;
+  /** Plain text, for your `<title>` and meta description. */
+  title: string;
+  description: string;
+  /** `index, follow`, or `noindex, follow` while she is paused or hidden from the web. */
+  robots: string;
+  themeColor: string | null;
+  /** The sharing image and the icon (her photos, else BeautyGo's). */
+  image: string | null;
+  icon: string | null;
+  /** The schema.org JSON, as text, for a `<script type="application/ld+json">`. `null` while she is paused. */
+  jsonLd: string | null;
+  /** One stylesheet for the whole page. It styles `body` and `:root`: give the page its own route. */
+  css: string;
+  /** Header, sections and footer. No script, her texts already escaped: inject it as it is. */
+  html: string;
+}
+
 export interface BeautyGo {
   /** The language asked for, `null` when none was given. */
   readonly locale: Locale | null;
@@ -326,6 +363,11 @@ export interface BeautyGo {
   products(init?: RequestInit): Promise<Product[]>;
   /** A professional's weekly hours. A salon answers `no_salon_hours`. */
   hours(init?: RequestInit): Promise<Hours>;
+  /**
+   * One of BeautyGo's page models, rendered for this professional, ready to drop into your page.
+   * Without `model`: the one she published from the BeautyGo app. A salon answers `no_salon_page`.
+   */
+  page(options?: { model?: Model }, init?: RequestInit): Promise<ReadyPage>;
   slots(query: SlotsQuery, init?: RequestInit): Promise<DaySlots | RangeSlots>;
   /**
    * The address of your "Book" button. Without `serviceId`, BeautyGo opens the booking flow on the
@@ -344,6 +386,13 @@ export interface BeautyGo {
   checkoutUrl(site: Site, items: CartItems, options?: CheckoutOptions): string | null;
   /** A cart kept on your website, bounded by stock. Nothing is sent until `checkoutUrl()`. */
   cart(site: Site, options?: CartOptions): Cart;
+  /** Her profile data that she made PUBLIC. Read-only: the site key never writes. */
+  profile: {
+    data: {
+      read(): Promise<Record<string, ProfileDataValue>>;
+      read(key: string, init?: RequestInit): Promise<ProfileDataValue | undefined>;
+    };
+  };
 }
 
 export type BeautyGoErrorCode =
@@ -354,53 +403,42 @@ export type BeautyGoErrorCode =
   | 'bad_request'
   | 'service_required'
   | 'no_salon_hours'
+  | 'no_salon_page'
+  | 'unknown_model'
   | 'unavailable'
   | 'rate_limited'
+  | 'quota_du_portfolio_atteint'
+  | 'portfolio_closed'
+  | 'secret_key_required'
+  | 'secret_key_in_browser'
   | 'network_error'
   | 'unexpected_response';
 
 export class BeautyGoError extends Error {
   status: number;
   code: BeautyGoErrorCode | string;
+  /** `quota_du_portfolio_atteint` only: her limit, how many she has, her plan. */
+  limit?: number;
+  used?: number;
+  plan?: string;
 }
 
 export function createBeautyGo(options: BeautyGoOptions): BeautyGo;
 
-// ── Helpers every website ends up writing (pure functions) ──────────────────
-
-/** Today at the venue, `YYYY-MM-DD`. Pass the site (its `provider.timezone`) or a time zone name. */
-export function venueDay(siteOrTimeZone: Site | string | null | undefined, now?: Date): string;
-
-export interface OpeningStatus {
-  open: boolean;
-  /** When open: the end of the current range, `HH:MM`. */
-  closesAt: string | null;
-  /** When closed: the next opening, `HH:MM`. `null` when she is closed all week. */
-  opensAt: string | null;
-  /** 0 = later today, 1 = tomorrow… */
-  opensInDays: number | null;
-  opensOn: Weekday | null;
+/** A value of the professional's profile data: a string, a number, a boolean or a small JSON (2 KB at most). */
+export type ProfileDataValue = string | number | boolean | ProfileDataValue[] | { [name: string]: ProfileDataValue };
+export type ProfileDataSpace = 'public' | 'private';
+export interface ProfileDataItem {
+  key: string;
+  value: ProfileDataValue;
+  space: ProfileDataSpace;
+  version: number;
 }
-/** Is she open right now? Pass `{ timeZone: site.provider.timezone }`. `null` when there is no schedule. */
-export function openingStatus(hours: Hours | null | undefined, options?: { timeZone?: string | null; now?: Date }): OpeningStatus | null;
-
-/** The first free slot of a `slots()` answer (one day or a range). */
-export function nextSlot(answer: DaySlots | RangeSlots | null | undefined): { date: string | null; slot: Slot } | null;
-
-/** The portfolio photos that show this service. */
-export function photosOf(site: Site, serviceId: string): Site['portfolio'];
-/** The shop products that go with this service. */
-export function productsOf(site: Site, serviceId: string): Product[];
-/** The offers that apply to this service: those on every service, and those limited to it. */
-export function offersOf(site: Site, serviceId: string): Offer[];
-/** Where she works, all services together: at a venue, at the client's, or both. */
-export function venues(site: Site | null | undefined): { salon: boolean; home: boolean };
-
-/** What a service costs. `fixed` false: write "from min to max". `null` when no price is set. */
-export function priceOf(service: Service): { fixed: boolean; min: number; max: number; currency: string | null } | null;
-/** How long a service takes, in minutes. */
-export function durationOf(service: Service): { fixed: boolean; min: number; max: number } | null;
-/** `45 €`, `12,90 €`, `5 000 F CFA`: the currency's own decimals, none when the amount is whole. */
-export function formatPrice(amount: number | null | undefined, currency?: string | null, locale?: Locale | string): string;
-/** `45 min`, `1 h`, `1 h 30`. */
-export function formatDuration(minutes: number | null | undefined): string;
+/** The API stored the value but it looks like something that should not be there. Never carries the value. */
+export interface ProfileDataWarning {
+  cle: string;
+  sorte: 'ressemble_a_un_jeton' | 'ressemble_a_un_mot_de_passe' | string;
+}
+export interface ProfileDataWritten extends ProfileDataItem {
+  warnings: ProfileDataWarning[];
+}

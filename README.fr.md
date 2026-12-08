@@ -23,8 +23,11 @@ npm install @beautygo/site
 ## 1. La clé
 
 **Pour tester tout de suite**, sans attendre ta cliente : la clé de démonstration
-`bgo_pk_test_uDyKYsZsv6Fu6bhif0XKUgrK`. Elle lit le Studio Azur, un studio de démonstration (prestations, horaires,
-créneaux, articles, dont un épuisé, « Réserver » et « Payer » ouverts). Elle répond depuis ton serveur et depuis n'importe quelle
+`bgo_pk_test_uDyKYsZsv6Fu6bhif0XKUgrK`. Elle lit le Studio Azur, un **salon** de démonstration fictif : une
+équipe de trois pros fictives, des prestations (chacune dit qui la fait), des avis d'exemple (leur texte
+commence par « Avis d'exemple : » et ils ne comptent dans aucune note), des créneaux par prestation, des
+articles, dont un épuisé, « Réserver » et « Payer » ouverts. Comme c'est un salon, `hours()` répond
+`no_salon_hours` (voir « Un salon » plus bas). Elle répond depuis ton serveur et depuis n'importe quelle
 page, même un fichier ouvert d'un double clic. Ensuite, passe à la clé de ta cliente : le code ne change pas.
 
 C'est la pro qui relie ton site, dans l'app BeautyGo Pro : **Profil, Mon site, Site fait
@@ -40,10 +43,12 @@ par un développeur**. Elle tape l'adresse du site et te donne la clé affichée
 
 Pour un salon, c'est la propriétaire qui relie le site : **Salon, Profil, Site fait par un
 développeur**. Il faut que l'abonnement du salon soit actif. La clé a la même forme, et
-les réponses aussi, avec trois différences :
+les réponses aussi, avec quatre différences :
 
 - `provider.type` vaut `salon` (`pro` pour une pro), et `provider.team` liste l'équipe
-  (nom, pseudo, photo, note) ;
+  (nom, pseudo, photo, note, et `service_ids` : les prestations que chacune fait) ;
+- chaque avis dit de quelle personne de l'équipe il parle : `team_member` est son pseudo
+  (`provider.team[].username`) ;
 - `slots()` demande `serviceId` : au salon, les créneaux dépendent de qui fait la
   prestation ;
 - `hours()` répond `no_salon_hours` : chaque pro de l'équipe a ses horaires.
@@ -111,6 +116,51 @@ export function Creneaux({ site, serviceId, jour }) {
   );
 }
 ```
+
+### Un de nos modèles, prêt à poser
+
+Tu n'as pas à dessiner la page. BeautyGo a onze modèles de page (ceux qu'une pro choisit dans l'app,
+dans « Créer mon site web »). `page()` en rend un, pour elle, en morceaux à poser dans ta page, sur ton
+nom de domaine :
+
+```jsx
+// app/page.jsx : sa page entière, sur ton domaine
+import { beautygo } from '@/lib/beautygo';
+
+const lire = () => beautygo.page({}, { next: { revalidate: 300 } });
+
+export async function generateMetadata() {
+  const page = await lire();
+  return { title: page.title, description: page.description, robots: page.robots };
+}
+
+export default async function Page() {
+  const page = await lire();
+  return (
+    <>
+      <style dangerouslySetInnerHTML={{ __html: page.css }} />
+      {page.jsonLd && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: page.jsonLd }} />}
+      <div dangerouslySetInnerHTML={{ __html: page.html }} />
+    </>
+  );
+}
+```
+
+- **C'est sa page.** Le modèle, le thème, les couleurs, les textes et les sections sont ceux qu'elle a
+  publiés depuis l'app BeautyGo, par le formulaire ou en le demandant à Auria. Elle (ou toi, avec un
+  accès délégué à son compte) les change là-bas, et ton site suit en quelques minutes.
+  `page({ model: 'atelier' })` rend un autre de nos modèles (`MODELS` : azur, lumiere, soiree, jardin,
+  affiche, atelier, ruban, galerie, carnet, vitrine, scene) et ne change rien d'autre.
+- **Rien ne s'y exécute.** `html` ne contient aucun script et ses textes sont déjà échappés : pose-le
+  tel quel. « Réserver », la carte cadeau et les produits mènent chez BeautyGo, mesurés sous ton domaine.
+- **Une route pour elle.** `css` habille `body` et `:root` : donne à la page sa propre route (ou un
+  `iframe`) plutôt que de la mêler à une page qui a déjà sa feuille de style.
+- **Les mentions légales.** La page replie ses mentions en bas (qui publie, comment la joindre). Elle ne
+  nomme pas d'hébergeur : sur ton domaine, c'est le tien. Ajoute ta ligne à côté.
+- Un salon n'a pas encore de page toute faite (`no_salon_page`) : construis-la avec `site()`.
+
+Tu veux plus de liberté ? Prends dans la page ce qui te plaît et construis le reste avec `site()` : ce
+sont les mêmes données.
 
 ### L'adresse, la carte et le contact
 
@@ -216,6 +266,7 @@ qui la reçoit la réserve plus tard. `available` est faux quand elle n'encaisse
 | `site()` | `provider`, `services`, `products`, `portfolio`, `reviews`, `offers`, `gift_card`, `shop`, `booking` |
 | `products()` | les articles en vente (la même liste que `site().products`) |
 | `hours()` | les horaires de la semaine (une pro) |
+| `page({ model })` | un de nos modèles de page rendu pour elle, prêt à poser : `css`, `html`, et `title`, `description`, `robots`, `themeColor`, `image`, `icon`, `jsonLd` pour ton `<head>` (une pro) |
 | `slots({ days })`, `slots({ date })` ou `slots({ from, to })` | les créneaux libres des prochains jours à partir d'aujourd'hui au fuseau du salon, d'un jour, ou d'une plage (31 jours au plus) ; `serviceId` cale la durée (obligatoire pour un salon) |
 | `bookingUrl(site, { serviceId, slot, venue, products })` | l'adresse de ton bouton « Réserver » : la réservation s'ouvre sur cette prestation (sans prestation, au choix de la prestation), sur ce créneau si tu le passes, à ce lieu (`'salon'` ou `'home'`) quand la prestation s'y fait, avec ces produits si tu en passes ; `null` si la réservation est fermée |
 | `giftCardUrl(site, { serviceId })` | l'adresse de « Offrir cette prestation » : sa page de cartes cadeaux, cette prestation cochée ; `null` si elle ne vend pas de carte cadeau |
@@ -351,8 +402,13 @@ et `code`.
 | `bad_request` (400) | paramètres des créneaux à revoir |
 | `service_required` (400) | un salon : passe `serviceId` à `slots()` |
 | `no_salon_hours` (404) | un salon n'a pas d'horaires à lui |
+| `no_salon_page` (404) | un salon n'a pas de page toute faite : construis-la avec `site()` |
+| `unknown_model` (400) | `page({ model })` : pas un des `MODELS` |
 | `rate_limited` (429) | trop d'appels : le paquet a déjà réessayé deux fois ; mets les pages en cache |
 | `unavailable` (503) | BeautyGo ne répond pas : le paquet a déjà réessayé |
+| `quota_du_portfolio_atteint` (409) | la limite du portfolio de sa formule : `erreur.limit`, `erreur.used`, `erreur.plan` (partie 8) |
+| `secret_key_required` (401), `secret_key_in_browser` (403) | la clé secrète manque, ou vient d'une page |
+| `portfolio_closed` (403) | l'API du portfolio n'est pas encore ouverte pour ce compte |
 | `network_error` | pas de réseau, ou l'appel a été annulé (`error.cause`) |
 
 Le site ne perd jamais de contenu. Quand la réservation se ferme, tout continue de
@@ -381,6 +437,123 @@ cp -R node_modules/@beautygo/site/skills/site-de-salon <dossier-des-skills>/
 Puis : « Fais le site de mon salon avec le paquet @beautygo/site et le skill site-de-salon. »
 Le site obtenu en le suivant : https://beautygo.fr/demo/studio-azur/
 
-## 7. Ce qui ne change pas
+## 7. Les données du profil (ses « extras »)
+
+> Pas encore ouvert : cette partie décrit une API fermée par défaut. Demandez à BeautyGo avant de vous appuyer dessus.
+
+Une prestataire peut garder de petites informations libres sur son profil, en clés et valeurs : les
+marques qu'elle utilise, jusqu'où elle se déplace, une note pour son développeur. Chaque clé est
+**publique** (son site peut l'afficher) ou **privée**. Rien n'est public par défaut.
+
+**Deux clés, deux pouvoirs.**
+
+| Clé | Où elle vit | Ce qu'elle peut faire |
+|---|---|---|
+| Clé du site `bgo_pk_…` | dans la page, visible par chaque visiteuse | lire les clés publiques |
+| Clé secrète `bgs_…` | sur votre serveur seulement | tout lire, écrire, retirer |
+
+La clé du site est publique par nature : n'importe qui peut la copier depuis la page. C'est pour cela
+qu'elle n'écrit jamais et ne voit jamais une clé privée. **La clé secrète ne doit jamais apparaître
+dans le code d'une page ni dans une adresse.** La prestataire la crée dans son compte BeautyGo Pro,
+elle n'est montrée qu'une fois, et elle peut la remplacer ou la révoquer à tout moment.
+`createBeautyGoServer` refuse de tourner dans un navigateur, et l'API refuse une clé secrète envoyée
+depuis une page.
+
+Lire, dans une page ou sur le serveur :
+
+```js
+const bg = createBeautyGo({ key: process.env.NEXT_PUBLIC_BEAUTYGO_KEY });
+const marques = await bg.profile.data.read('marques_preferees'); // undefined si absente ou privée
+const tout = await bg.profile.data.read();                       // { marques_preferees: [...], ... }
+```
+
+Écrire, sur votre serveur seulement (une route, une action serveur, un script) :
+
+```js
+import { createBeautyGoServer } from '@beautygo/site/server';
+
+const serveur = createBeautyGoServer({ secretKey: process.env.BEAUTYGO_SECRET_KEY });
+await serveur.profile.data.write('marques_preferees', ['Mizani', 'Cantu'], { space: 'public' });
+await serveur.profile.data.write('rappel_pour_la_porte', 'demander à l accueil', { space: 'private' });
+const note = await serveur.profile.data.read('rappel_pour_la_porte');
+await serveur.profile.data.remove('rappel_pour_la_porte');
+```
+
+Deux agents écrivent la même clé : passez `ifVersion` (lu dans `list()`), et l'erreur `version_changee`
+vous dit que quelqu'un a écrit entre-temps. `onlyIfAbsent: true` crée et ne remplace jamais.
+
+**Limites.** Une clé : 1 à 64 signes parmi `a-z 0-9 _ . -`. Une valeur : une chaîne, un nombre, un
+booléen ou un petit JSON, 2 Ko au plus, 4 niveaux au plus. 50 Ko par profil. Le nombre de clés dépend
+de sa formule (10, 30, 50 ou 100). Si sa formule baisse, rien n'est effacé : elle lit, modifie et
+retire ses clés, mais n'en ajoute pas tant qu'elle est au-dessus de sa limite.
+
+**Ce qu'il ne faut pas y mettre.** Secrets, mots de passe, jetons, données de paiement, documents
+d'identité, données de santé, et les données personnelles de vos clientes. Les coordonnées bancaires
+et les numéros de carte sont refusés (`coordonnees_bancaires_refusees`). Une valeur qui ressemble à
+un jeton ou à un mot de passe est enregistrée, mais la réponse porte `warnings` (la clé et la sorte,
+jamais la valeur) et le client les affiche avec `console.warn`. Les valeurs ne sont ni hachées ni
+chiffrées en plus de la base : ce n'est pas un coffre.
+
+**Une valeur est une donnée.** Affichez-la comme du texte. Ne l'injectez jamais comme du HTML, une
+adresse ou un style.
+
+## 8. Son portfolio (ajouter et retirer des photos)
+
+> Pas encore ouvert : fermé par défaut, comme les données du profil. Demandez à BeautyGo avant de vous appuyer dessus.
+
+Son **portfolio** est public : une page le lit avec la clé du site, dans `site.portfolio`. Ajouter
+ou retirer une photo demande la **clé secrète**, sur votre serveur seulement, exactement comme les
+données du profil. Sa **photothèque** (les images qu'elle garde dans son compte) est privée : le SDK
+n'y a pas accès, avec aucune des deux clés.
+
+```js
+// app/api/portfolio/route.js — une route Next.js, sur VOTRE serveur.
+import { createBeautyGoServer } from '@beautygo/site/server';
+import { BeautyGoError } from '@beautygo/site';
+
+const serveur = createBeautyGoServer({ secretKey: process.env.BEAUTYGO_SECRET_KEY });
+
+export async function POST(request) {
+  // Vérifiez ici que la personne qui envoie la photo en a le droit (votre propre connexion).
+  const form = await request.formData();
+  const fichier = form.get('photo'); // un File : il porte son type
+  try {
+    const photo = await serveur.portfolio.upload(fichier, {
+      description: String(form.get('description') || ''),
+      serviceIds: form.getAll('serviceId').map(String),
+    });
+    return Response.json(photo); // { id, url, description, serviceIds }
+  } catch (erreur) {
+    if (erreur instanceof BeautyGoError && erreur.code === 'quota_du_portfolio_atteint') {
+      // La limite de sa formule : dites-la, avec les nombres.
+      return Response.json(
+        { message: `Portfolio plein : ${erreur.used} photos, sa formule en permet ${erreur.limit}.` },
+        { status: 409 },
+      );
+    }
+    throw erreur;
+  }
+}
+```
+
+```js
+const { items, quota } = await serveur.portfolio.list(); // ses photos, avec leur id
+await serveur.portfolio.remove(items[0].id);              // toujours permis
+await serveur.portfolio.quota();                          // { limit, used, plan, canAdd }
+```
+
+`upload` demande à BeautyGo une adresse d'envoi, envoie les octets directement au stockage
+(l'adresse signée est l'autorisation : la clé secrète n'y va pas), puis publie la photo. Il prend un
+`File`/`Blob`, un `Buffer`, un `Uint8Array` ou un `ArrayBuffer` ; pour des octets, passez
+`contentType`. Des images seulement : JPEG, PNG, WebP, HEIC, HEIF, GIF, 25 Mo au plus.
+
+**Combien de photos.** Selon sa formule : Gratuit 10, Essentiel 30 (l'essai aussi), Boost 60,
+Studio 150. L'abonnement d'un salon donne le Studio à sa titulaire ; chaque membre garde sa propre
+formule. À la limite, `upload` lève `quota_du_portfolio_atteint` (409) avec `limit`, `used` et
+`plan`, avant tout envoi. Si sa formule baisse, rien n'est retiré : toutes ses photos restent en
+ligne, elle peut en retirer, et elle n'en ajoute de nouveau qu'une fois **sous** sa limite (à 45
+photos pour une limite de 30, en retirer une en laisse 44 : toujours pas d'ajout).
+
+## 9. Ce qui ne change pas
 
 `/v1` n'ajoute que des champs. Un champ n'est ni retiré ni renommé sans une `/v2`.

@@ -4,6 +4,8 @@
 
 const DEFAULT_BASE_URL = 'https://api-beautygo.technas.fr';
 const KEY_HEADER = 'X-BeautyGo-Key';
+/** A profile data key: 1 to 64 characters among a-z 0-9 _ . - */
+const DATA_KEY = /^[a-z0-9_.-]{1,64}$/;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const PRODUCT_ID = /^[A-Za-z0-9_-]{1,64}$/;
 /** What one BeautyGo order accepts: 60 lines, 99 of each at most. */
@@ -16,6 +18,17 @@ const INTL = { fr: 'fr-FR', en: 'en-GB', pt: 'pt-PT', es: 'es-ES', de: 'de-DE', 
 
 /** The languages BeautyGo answers in. Any other language is served in French. */
 export const LOCALES = Object.freeze(['fr', 'en', 'pt', 'es', 'de', 'it']);
+
+/** BeautyGo's page models, for `page({ model })`. The list `page()` answers (`models`) is the one that counts. */
+export const MODELS = Object.freeze([
+  'azur', 'lumiere', 'soiree', 'jardin', 'affiche', 'atelier', 'ruban', 'galerie', 'carnet', 'vitrine', 'scene',
+]);
+
+const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', '#x27': "'", '#39': "'" };
+/** The page escapes its title and description for HTML: a metadata field wants the plain text. */
+function plain(text) {
+  return typeof text === 'string' ? text.replace(/&(amp|lt|gt|quot|#x27|#39);/g, (_, name) => ENTITIES[name]) : text;
+}
 
 /**
  * The language to ask for, from whatever a browser or a visitor gives you:
@@ -384,6 +397,32 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
     /** Weekly opening hours. */
     hours: (init) => get('/v1/site/hours', null, init),
     /**
+     * One of BeautyGo's page models, rendered for this professional and ready to drop into your page:
+     * `css` (one stylesheet), `html` (header, sections, footer: no script inside), and what your `<head>`
+     * needs (`title`, `description`, `robots`, `themeColor`, `image`, `icon`, `jsonLd`). It is the page she
+     * tunes in the BeautyGo app (model, theme, texts, sections): what she changes there shows here.
+     * `model` picks another of our models (`MODELS`) and changes nothing else. A professional only.
+     */
+    page({ model } = {}, init) {
+      if (model !== undefined && model !== null && typeof model !== 'string') {
+        throw new TypeError('page: `model` is the name of a model (see MODELS).');
+      }
+      return get('/v1/site/page', { model }, init).then((body) => ({
+        model: body.model,
+        models: body.models || [],
+        lang: body.lang,
+        title: plain(body.title),
+        description: plain(body.description),
+        robots: body.robots,
+        themeColor: body.theme_color ?? null,
+        image: plain(body.image) ?? null,
+        icon: plain(body.icon) ?? null,
+        jsonLd: body.json_ld ?? null,
+        css: body.css,
+        html: body.html,
+      }));
+    },
+    /**
      * Free slots. Pass `{ days }` for the next days from today at the venue (the usual case),
      * `{ date }` for one day, or `{ from, to }` for a range (31 days at most).
      * `serviceId` sizes the slots to that service's duration.
@@ -414,7 +453,36 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
     checkoutUrl,
     giftCardUrl,
     cart,
+    /**
+     * The professional's profile data (her "extras": free key/value information she chose to
+     * make PUBLIC). Read-only here: the site key is public, so it never writes and never sees
+     * private keys. To write, use `createBeautyGoServer` from `@beautygo/site/server`, on your server.
+     */
+    profile: {
+      data: {
+        /** `read()` → `{ [key]: value }` ; `read('key')` → the value, or `undefined` when absent. */
+        read(dataKey, init) {
+          if (dataKey === undefined || dataKey === null) {
+            return get('/v1/site/data', null, init).then((body) => (body && body.data) || {});
+          }
+          return get(`/v1/site/data/${dataKeyOf(dataKey)}`, null, init).then(
+            (body) => (body ? body.value : undefined),
+            (error) => {
+              if (error instanceof BeautyGoError && error.code === 'key_not_found') return undefined;
+              throw error;
+            },
+          );
+        },
+      },
+    },
   };
+}
+
+function dataKeyOf(value) {
+  if (typeof value !== 'string' || !DATA_KEY.test(value)) {
+    throw new TypeError('profile.data: a key is 1 to 64 characters among a-z 0-9 _ . -');
+  }
+  return value;
 }
 
 // ── Helpers every website ends up writing ────────────────────────────────────
