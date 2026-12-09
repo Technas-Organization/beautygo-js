@@ -371,8 +371,16 @@ export interface BeautyGo {
    * The others are absent, not empty. An unknown part throws a `TypeError`.
    */
   site<P extends SitePart>(options: RequestInit & { only: P[] }): Promise<PartialSite<P>>;
-  /** The products for sale (the same list as `site().products`). */
+  /** The services, each with its price, duration, photo and booking link (`site().services`), read alone. */
+  services(init?: RequestInit): Promise<Service[]>;
+  /** The portfolio photos, with the services each one shows (`site().portfolio`), read alone. Adding photos is the server's `portfolio`. */
+  photos(init?: RequestInit): Promise<Site['portfolio']>;
+  /** The latest reviews (`site().reviews`), read alone. */
+  reviews(init?: RequestInit): Promise<Review[]>;
+  /** The products for sale (the same list as `site().products`), read alone. */
   products(init?: RequestInit): Promise<Product[]>;
+  /** The current offers (`site().offers`), read alone. */
+  offers(init?: RequestInit): Promise<Offer[]>;
   /** A professional's weekly hours. A salon answers `no_salon_hours`. */
   hours(init?: RequestInit): Promise<Hours>;
   /**

@@ -476,6 +476,16 @@ test('site({ only }) reads only those parts; site() still reads the whole page',
   assert.equal(calls[2].url, 'https://api.example/v1/site?register=informal&only=products');
 });
 
+test('each part has its own method, reading only that part', async () => {
+  const { fetch, calls } = fake(200, { services: [{ id: 's-1' }], portfolio: [{ url: 'u' }], reviews: [{ rating: 5 }], offers: [] });
+  const bg = createBeautyGo({ key: KEY, fetch, baseUrl: 'https://api.example' });
+  assert.deepEqual(await bg.services(), [{ id: 's-1' }]);
+  assert.deepEqual(await bg.photos(), [{ url: 'u' }]);
+  assert.deepEqual(await bg.reviews(), [{ rating: 5 }]);
+  assert.deepEqual(await bg.offers(), []);
+  assert.deepEqual(calls.map((c) => new URL(c.url).searchParams.get('only')), ['services', 'portfolio', 'reviews', 'offers']);
+});
+
 test('an unknown part is refused before any call', () => {
   const { fetch, calls } = fake(200, {});
   const bg = createBeautyGo({ key: KEY, fetch });

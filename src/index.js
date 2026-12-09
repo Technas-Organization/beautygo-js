@@ -170,6 +170,11 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
     return [{ ...siteParams, only: [...new Set(parts)].join(',') }, init];
   }
 
+  /** One part of the page, read alone: always a list (empty when there is none). */
+  function part(name, init) {
+    return get('/v1/site', ...siteRequest({ ...init, only: [name] })).then((s) => (s && s[name]) || []);
+  }
+
   function networkError(cause) {
     const error = new BeautyGoError(0, 'network_error', 'BeautyGo could not be reached.');
     error.cause = cause;
@@ -413,8 +418,19 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
      * `site({ only: ['reviews'] })` reads only some parts (see `SITE_PARTS`): the others are absent, not empty.
      */
     site: (options) => get('/v1/site', ...siteRequest(options)),
+    /** The services, each with its price, duration, photo and booking link (`site().services`), read alone. */
+    services: (init) => part('services', init),
+    /**
+     * The portfolio photos, with the services each one shows (`site().portfolio`), read alone.
+     * Named `photos`: a site key only reads them (adding is the server's `portfolio`, with the secret key).
+     */
+    photos: (init) => part('portfolio', init),
+    /** The latest reviews (`site().reviews`), read alone. */
+    reviews: (init) => part('reviews', init),
     /** The products for sale (the same list as `site().products`), read alone. */
-    products: (init) => get('/v1/site', ...siteRequest({ ...init, only: ['products'] })).then((s) => (s && s.products) || []),
+    products: (init) => part('products', init),
+    /** The current offers: loyalty, quiet hours, referral (`site().offers`), read alone. */
+    offers: (init) => part('offers', init),
     /** Weekly opening hours. */
     hours: (init) => get('/v1/site/hours', null, init),
     /**

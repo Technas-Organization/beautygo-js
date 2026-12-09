@@ -265,7 +265,7 @@ who receives it books it later. `available` is false when the pro does not take 
 |---|---|
 | `site()` | `provider`, `services`, `products`, `portfolio`, `reviews`, `offers`, `gift_card`, `shop`, `booking` |
 | `site({ only: ['reviews'] })` | only the parts you name (`services`, `portfolio`, `reviews`, `products`, `offers`), plus `provider`, `gift_card` and `booking`; the others are absent, not empty |
-| `products()` | the products on sale (the same list as `site().products`), read alone |
+| `services()`, `photos()`, `reviews()`, `products()`, `offers()` | one part of the page, read alone (the same list as in `site()`) |
 | `hours()` | the weekly opening hours (a pro) |
 | `page({ model })` | one of our page models rendered for her, ready to drop in: `css`, `html`, and `title`, `description`, `robots`, `themeColor`, `image`, `icon`, `jsonLd` for your `<head>` (a pro) |
 | `slots({ days })`, `slots({ date })` or `slots({ from, to })` | the free slots for the next days starting today in the salon's time zone, for one day, or for a range (31 days at most); `serviceId` sets the duration (required for a salon) |
