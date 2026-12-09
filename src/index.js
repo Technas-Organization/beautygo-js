@@ -19,6 +19,9 @@ const INTL = { fr: 'fr-FR', en: 'en-GB', pt: 'pt-PT', es: 'es-ES', de: 'de-DE', 
 /** The languages BeautyGo answers in. Any other language is served in French. */
 export const LOCALES = Object.freeze(['fr', 'en', 'pt', 'es', 'de', 'it']);
 
+/** The parts of `site()` a page can ask for alone: `site({ only: ['reviews'] })`. */
+export const SITE_PARTS = Object.freeze(['services', 'portfolio', 'reviews', 'products', 'offers']);
+
 /** BeautyGo's page models, for `page({ model })`. The list `page()` answers (`models`) is the one that counts. */
 export const MODELS = Object.freeze([
   'azur', 'lumiere', 'soiree', 'jardin', 'affiche', 'atelier', 'ruban', 'galerie', 'carnet', 'vitrine', 'scene',
@@ -151,6 +154,21 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
   }
   // Formal is what BeautyGo answers by default: the URL only carries the other one.
   const siteParams = register === 'informal' ? { register } : null;
+
+  /**
+   * `site({ only: ['products'] })` reads only those parts (plus `provider`, `gift_card` and `booking`);
+   * `site(init)` without `only` reads the whole page, as before. An unknown part throws here, not on the page.
+   */
+  function siteRequest(options) {
+    const { only, ...init } = options || {};
+    if (only === undefined || only === null) return [siteParams, options];
+    const parts = Array.isArray(only) ? only : [only];
+    const unknown = parts.filter((part) => !SITE_PARTS.includes(part));
+    if (!parts.length || unknown.length) {
+      throw new TypeError(`site: \`only\` takes some of ${SITE_PARTS.join(', ')}${unknown.length ? ` (not ${unknown.join(', ')})` : ''}.`);
+    }
+    return [{ ...siteParams, only: [...new Set(parts)].join(',') }, init];
+  }
 
   function networkError(cause) {
     const error = new BeautyGoError(0, 'network_error', 'BeautyGo could not be reached.');
@@ -390,10 +408,13 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
     locale: language,
     /** How the offers address your clients: `formal` or `informal`. */
     register,
-    /** The page: provider, services, products, portfolio, reviews, and where "Book" should send the visitor. */
-    site: (init) => get('/v1/site', siteParams, init),
-    /** The products for sale (the same list as `site().products`). */
-    products: (init) => get('/v1/site', siteParams, init).then((s) => (s && s.products) || []),
+    /**
+     * The page: provider, services, products, portfolio, reviews, and where "Book" should send the visitor.
+     * `site({ only: ['reviews'] })` reads only some parts (see `SITE_PARTS`): the others are absent, not empty.
+     */
+    site: (options) => get('/v1/site', ...siteRequest(options)),
+    /** The products for sale (the same list as `site().products`), read alone. */
+    products: (init) => get('/v1/site', ...siteRequest({ ...init, only: ['products'] })).then((s) => (s && s.products) || []),
     /** Weekly opening hours. */
     hours: (init) => get('/v1/site/hours', null, init),
     /**

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import {
-  BeautyGoError, LOCALES, MODELS, createBeautyGo, durationOf, formatDuration, formatPrice, nextSlot, offersOf, openingStatus,
+  BeautyGoError, LOCALES, MODELS, SITE_PARTS, createBeautyGo, durationOf, formatDuration, formatPrice, nextSlot, offersOf, openingStatus,
   photosOf, priceOf, productsOf, resolveLocale, venueDay, venues,
 } from '../src/index.js';
 
@@ -157,10 +157,10 @@ function memoryStorage() {
   return { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => data.set(k, String(v)), data };
 }
 
-test('products() reads the products of the site', async () => {
+test('products() reads the products of the site, and only them', async () => {
   const { fetch, calls } = fake(200, shopSite());
   const products = await createBeautyGo({ key: KEY, fetch, baseUrl: 'https://api.example' }).products();
-  assert.equal(calls[0].url, 'https://api.example/v1/site');
+  assert.equal(calls[0].url, 'https://api.example/v1/site?only=products');
   assert.deepEqual(products.map((p) => p.id), ['pr-1', 'pr-2', 'pr-3']);
 });
 
@@ -460,4 +460,27 @@ test('page: a salon and an unknown model have their codes', async () => {
     const { fetch } = fake(status, { code, message: 'no' });
     await assert.rejects(createBeautyGo({ key: KEY, fetch, retries: 0 }).page(), (error) => error.code === code);
   }
+});
+
+test('site({ only }) reads only those parts; site() still reads the whole page', async () => {
+  const { fetch, calls } = fake(200, { api_version: 'v1', products: [{ id: 'p-1' }] });
+  const bg = createBeautyGo({ key: KEY, fetch, baseUrl: 'https://api.example', register: 'informal' });
+  await bg.site();
+  assert.equal(calls[0].url, 'https://api.example/v1/site?register=informal');
+  const controller = new AbortController();
+  await bg.site({ only: ['reviews', 'products', 'reviews'], signal: controller.signal });
+  assert.equal(calls[1].url, 'https://api.example/v1/site?register=informal&only=reviews%2Cproducts');
+  assert.equal(calls[1].init.signal, controller.signal);
+  assert.ok(!('only' in calls[1].init));
+  assert.deepEqual(await bg.products(), [{ id: 'p-1' }]);
+  assert.equal(calls[2].url, 'https://api.example/v1/site?register=informal&only=products');
+});
+
+test('an unknown part is refused before any call', () => {
+  const { fetch, calls } = fake(200, {});
+  const bg = createBeautyGo({ key: KEY, fetch });
+  assert.throws(() => bg.site({ only: ['avis'] }), TypeError);
+  assert.throws(() => bg.site({ only: [] }), TypeError);
+  assert.equal(calls.length, 0);
+  assert.deepEqual([...SITE_PARTS], ['services', 'portfolio', 'reviews', 'products', 'offers']);
 });

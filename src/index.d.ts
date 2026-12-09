@@ -2,6 +2,10 @@
 export type Locale = 'fr' | 'en' | 'pt' | 'es' | 'de' | 'it';
 /** The same list at run time, e.g. to build a language menu. */
 export const LOCALES: readonly Locale[];
+
+/** The parts of `site()` a page can ask for alone: `site({ only: ['reviews'] })`. */
+export type SitePart = 'services' | 'portfolio' | 'reviews' | 'products' | 'offers';
+export const SITE_PARTS: readonly SitePart[];
 /**
  * The language to ask for, from whatever a browser or a visitor gives you:
  * `resolveLocale(navigator.languages)`, `resolveLocale('pt-BR')` gives `'pt'`.
@@ -199,6 +203,9 @@ export interface Offer {
 export type OfferType =
   | 'loyalty' | 'referral' | 'off_peak' | 'last_minute' | 'group' | 'first_visit' | 'winback' | 'regulars' | 'happy_hour';
 
+/** What `site({ only })` returns: the parts asked for, and what every page needs. */
+export type PartialSite<P extends SitePart> = Pick<Site, 'api_version' | 'provider' | 'gift_card' | 'booking' | P | (P extends 'products' ? 'shop' : never)>;
+
 export interface Site {
   api_version: 'v1';
   provider: Provider;
@@ -359,6 +366,11 @@ export interface BeautyGo {
   /** How the offers address your clients. */
   readonly register: Register;
   site(init?: RequestInit): Promise<Site>;
+  /**
+   * Only some parts of the page (plus `provider`, `gift_card` and `booking`; `shop` comes with `products`).
+   * The others are absent, not empty. An unknown part throws a `TypeError`.
+   */
+  site<P extends SitePart>(options: RequestInit & { only: P[] }): Promise<PartialSite<P>>;
   /** The products for sale (the same list as `site().products`). */
   products(init?: RequestInit): Promise<Product[]>;
   /** A professional's weekly hours. A salon answers `no_salon_hours`. */

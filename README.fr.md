@@ -265,7 +265,8 @@ qui la reçoit la réserve plus tard. `available` est faux quand elle n'encaisse
 | Fonction | Ce qu'elle rend |
 |---|---|
 | `site()` | `provider`, `services`, `products`, `portfolio`, `reviews`, `offers`, `gift_card`, `shop`, `booking` |
-| `products()` | les articles en vente (la même liste que `site().products`) |
+| `site({ only: ['reviews'] })` | seulement les parties que tu nommes (`services`, `portfolio`, `reviews`, `products`, `offers`), plus `provider`, `gift_card` et `booking` ; les autres sont absentes, pas vides |
+| `products()` | les articles en vente (la même liste que `site().products`), lus seuls |
 | `hours()` | les horaires de la semaine (une pro) |
 | `page({ model })` | un de nos modèles de page rendu pour elle, prêt à poser : `css`, `html`, et `title`, `description`, `robots`, `themeColor`, `image`, `icon`, `jsonLd` pour ton `<head>` (une pro) |
 | `slots({ days })`, `slots({ date })` ou `slots({ from, to })` | les créneaux libres des prochains jours à partir d'aujourd'hui au fuseau du salon, d'un jour, ou d'une plage (31 jours au plus) ; `serviceId` cale la durée (obligatoire pour un salon) |
