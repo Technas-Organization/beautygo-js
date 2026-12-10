@@ -204,7 +204,20 @@ export type OfferType =
   | 'loyalty' | 'referral' | 'off_peak' | 'last_minute' | 'group' | 'first_visit' | 'winback' | 'regulars' | 'happy_hour';
 
 /** What `site({ only })` returns: the parts asked for, and what every page needs. */
-export type PartialSite<P extends SitePart> = Pick<Site, 'api_version' | 'provider' | 'gift_card' | 'booking' | P | (P extends 'products' ? 'shop' : never)>;
+export type PartialSite<P extends SitePart> = Pick<Site, 'api_version' | 'provider' | 'gift_card' | 'booking' | 'payment_methods' | P | (P extends 'products' ? 'shop' : never)>;
+
+/**
+ * A way to pay that the pro set up on her OWN account (her Stripe, later others).
+ * The money goes to her: BeautyGo does not hold it. Only the name is given, never an account.
+ */
+export interface PaymentMethod {
+  id: string;
+  type: 'moyen_de_la_pro' | string;
+  /** The name she chose, shown to the client as is (40 characters at most). */
+  name: string;
+  /** Who collects the money: `provider` = the pro herself. Say so next to the name. */
+  collected_by: 'provider' | 'beautygo' | string;
+}
 
 export interface Site {
   api_version: 'v1';
@@ -230,6 +243,11 @@ export interface Site {
   /** Her current offers (loyalty, quiet hours, referral…). Empty while she is paused. Managed in BeautyGo only. */
   offers: Offer[];
   /** Her "Offer a service" page: a gift card paid in BeautyGo, booked later by the person who receives it. */
+  /**
+   * Her own ways to pay (empty: none). ABSENT when BeautyGo could not read them:
+   * unknown is not "none", so keep what you showed before. `paymentMethods(site)` reads it.
+   */
+  payment_methods?: PaymentMethod[];
   gift_card: {
     available: boolean;
     /** Why it is not on sale: `not_payable` (she does not take online payments), `inactive`, `no_priceable_service`, `not_offered`. */
@@ -399,6 +417,11 @@ export interface BeautyGo {
    * `null` when gift cards are not on sale (`site.gift_card.available`).
    */
   giftCardUrl(site: Site, options?: { serviceId?: string }): string | null;
+  /**
+   * Her own ways to pay, by name only. `[]` when she has none,
+   * `null` when BeautyGo could not read them (unknown is not "none").
+   */
+  paymentMethods(site: Pick<Site, 'payment_methods'>): PaymentMethod[] | null;
   /**
    * The "Pay" address: BeautyGo opens the order with these products in it, prices and stock
    * read again there. The visitor's own BeautyGo cart is left as it is. `null` when nothing can be bought.

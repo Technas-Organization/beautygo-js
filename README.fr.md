@@ -272,6 +272,7 @@ qui la reçoit la réserve plus tard. `available` est faux quand elle n'encaisse
 | `slots({ days })`, `slots({ date })` ou `slots({ from, to })` | les créneaux libres des prochains jours à partir d'aujourd'hui au fuseau du salon, d'un jour, ou d'une plage (31 jours au plus) ; `serviceId` cale la durée (obligatoire pour un salon) |
 | `bookingUrl(site, { serviceId, slot, venue, products })` | l'adresse de ton bouton « Réserver » : la réservation s'ouvre sur cette prestation (sans prestation, au choix de la prestation), sur ce créneau si tu le passes, à ce lieu (`'salon'` ou `'home'`) quand la prestation s'y fait, avec ces produits si tu en passes ; `null` si la réservation est fermée |
 | `giftCardUrl(site, { serviceId })` | l'adresse de « Offrir cette prestation » : sa page de cartes cadeaux, cette prestation cochée ; `null` si elle ne vend pas de carte cadeau |
+| `paymentMethods(site)` | les moyens de paiement que la pro a reliés à SON compte (`id`, `type`, `name`, `collected_by`), par leur nom seulement : l'argent va chez elle, BeautyGo ne détient pas les fonds, alors écris « encaissé par {nom} » à côté ; `[]` si elle n'en a pas, `null` si BeautyGo n'a pas pu les lire (inconnu n'est pas « aucun ») |
 | `cart(site)` | un panier pour ton site : `add`, `set`, `remove`, `clear`, `items`, `count`, `totals`, `subscribe`, `refresh(site)`, `checkoutUrl()` |
 | `checkoutUrl(site, articles, { serviceId, slot, venue })` | l'adresse de ton bouton « Payer » : la commande s'ouvre dans BeautyGo, ces articles dedans ; `null` si rien ne s'achète |
 

@@ -494,3 +494,18 @@ test('an unknown part is refused before any call', () => {
   assert.equal(calls.length, 0);
   assert.deepEqual([...SITE_PARTS], ['services', 'portfolio', 'reviews', 'products', 'offers']);
 });
+
+test('paymentMethods: her own ways to pay, by name only', () => {
+  const bg = createBeautyGo({ key: KEY, fetch: fake(200, {}).fetch });
+  const site = { payment_methods: [
+    { id: 'moyen_de_la_pro', type: 'moyen_de_la_pro', name: 'Paiement Corsica', collected_by: 'provider', stripe_account_id: 'acct_X' },
+    { id: 'x', type: 'moyen_de_la_pro', name: '', collected_by: 'provider' },
+  ] };
+  assert.deepEqual(bg.paymentMethods(site), [
+    { id: 'moyen_de_la_pro', type: 'moyen_de_la_pro', name: 'Paiement Corsica', collected_by: 'provider' },
+  ]);
+  assert.deepEqual(bg.paymentMethods({ payment_methods: [] }), []);
+  // Absent = BeautyGo could not read them: unknown, not "none".
+  assert.equal(bg.paymentMethods({}), null);
+  assert.equal(bg.paymentMethods(null), null);
+});

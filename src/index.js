@@ -310,6 +310,19 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
   }
 
   /**
+   * Her own ways to pay (her Stripe…): the money goes to her, BeautyGo does not hold it.
+   * Only `id`, `type`, `name` and `collected_by` come out. `[]` when she has none,
+   * `null` when the list is absent (BeautyGo could not read it: unknown is not "none").
+   */
+  function paymentMethods(site) {
+    const list = site && site.payment_methods;
+    if (!Array.isArray(list)) return null;
+    return list
+      .filter((m) => m && typeof m.name === 'string' && m.name)
+      .map(({ id, type, name, collected_by }) => ({ id, type, name, collected_by }));
+  }
+
+  /**
    * A cart kept on your website: nothing is sent to BeautyGo until `checkoutUrl()`.
    * Quantities never exceed a product's `max_quantity`; a product that is not for sale is refused.
    * In a browser it survives a reload (localStorage, one cart per key); pass `storage: null` to keep it in memory.
@@ -489,6 +502,7 @@ export function createBeautyGo({ key, baseUrl = DEFAULT_BASE_URL, fetch: fetchIm
     bookingUrl,
     checkoutUrl,
     giftCardUrl,
+    paymentMethods,
     cart,
     /**
      * The professional's profile data (her "extras": free key/value information she chose to

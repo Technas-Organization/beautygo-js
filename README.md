@@ -271,6 +271,7 @@ who receives it books it later. `available` is false when the pro does not take 
 | `slots({ days })`, `slots({ date })` or `slots({ from, to })` | the free slots for the next days starting today in the salon's time zone, for one day, or for a range (31 days at most); `serviceId` sets the duration (required for a salon) |
 | `bookingUrl(site, { serviceId, slot, venue, products })` | the address of your "Book" button: booking opens on this service (without a service, on the service choice), on this slot if you pass it, at this venue (`'salon'` or `'home'`) when the service is offered there, with these products if you pass them; `null` if booking is closed |
 | `giftCardUrl(site, { serviceId })` | the address of "Gift this service": their gift card page, with this service selected; `null` if they do not sell gift cards |
+| `paymentMethods(site)` | the ways to pay the pro set up on their OWN account (`id`, `type`, `name`, `collected_by`), by name only: the money goes to them, BeautyGo does not hold it, so show "collected by {name}" next to it; `[]` if they have none, `null` if BeautyGo could not read them (unknown is not "none") |
 | `cart(site)` | a cart for your site: `add`, `set`, `remove`, `clear`, `items`, `count`, `totals`, `subscribe`, `refresh(site)`, `checkoutUrl()` |
 | `checkoutUrl(site, articles, { serviceId, slot, venue })` | the address of your "Pay" button: the order opens in BeautyGo with these products in it; `null` if nothing can be bought |
 
