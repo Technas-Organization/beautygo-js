@@ -1,0 +1,12 @@
+# @beautygo/site
+
+> Paquet npm pour afficher une professionnelle de la beauté ou un salon BeautyGo sur son propre site, à sa marque : fiche, prestations et prix, équipe, horaires, créneaux libres, portfolio, avis, articles de la boutique, toujours à jour. Le site dessine tout ; seule la dernière étape (réserver, payer) s'ouvre dans BeautyGo. Next.js, React ou JavaScript nu.
+
+Agents de code : lisez AGENTS.md, puis le skill `skills/site-de-salon/SKILL.md` (dans `node_modules/@beautygo/site/` une fois le paquet installé), qui donne la marche complète pour construire le site d'un salon.
+
+Installer : `npm install @beautygo/site`. La clé `bgo_pk_…` est publique et ne lit qu'une professionnelle ; elle la donne depuis l'app BeautyGo Pro. Une clé de démonstration (salon fictif) est dans le README. Rien ne s'écrit en dur : prestations, prix, créneaux, avis et produits se lisent par le paquet.
+
+- [AGENTS.md](AGENTS.md) : règles pour un agent de code
+- [skills/site-de-salon/SKILL.md](skills/site-de-salon/SKILL.md) : la marche complète, étape par étape
+- [README.fr.md](README.fr.md) : guide (français) ; [README.md](README.md) : guide (anglais)
+- [Exemple en ligne](https://beautygo.fr/demo/studio-azur/) : le site d'un salon fictif fait avec ce paquet
